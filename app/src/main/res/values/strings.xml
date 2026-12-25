@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">OddsLab</string>
+    <string name="virtual_tokens_badge">Virtual Tokens Only · No Real Money</string>
+    <string name="auth_headline">Master Odds &amp; House Economics</string>
+    <string name="auth_subtitle">Simulate sports predictions with free virtual tokens, explore vig margin math, and climb the leaderboard.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_markets">Markets</string>
+    <string name="nav_slips">Slips</string>
+    <string name="nav_house">Analytics</string>
+    <string name="nav_rank">Rank</string>
+    <string name="slip_place_button">Place Virtual Slip</string>
+    <string name="slip_resolve_button">Simulate Result</string>
+    <string name="daily_bonus_claim">Claim +250 PT</string>
+    <string name="daily_bonus_claimed">Daily Bonus Claimed</string>
+    <string name="sign_out">Sign Out</string>
+</resources>

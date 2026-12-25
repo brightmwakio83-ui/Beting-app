@@ -1,0 +1,194 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isNumber(val) {
+      return val is int || val is float;
+    }
+
+    function isPastOrNow(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             isNumber(data.virtualBalance) && data.virtualBalance >= 0 && data.virtualBalance <= 100000000 &&
+             isNumber(data.houseMarginPercent) && data.houseMarginPercent >= 0 && data.houseMarginPercent <= 20 &&
+             isNumber(data.totalVolume) && data.totalVolume >= 0 && data.totalVolume <= 1000000000 &&
+             isNumber(data.totalPayouts) && data.totalPayouts >= 0 && data.totalPayouts <= 1000000000 &&
+             isNumber(data.houseProfit) && data.houseProfit >= -1000000000 && data.houseProfit <= 1000000000 &&
+             data.wonCount is int && data.wonCount >= 0 && data.wonCount <= 1000000 &&
+             data.lostCount is int && data.lostCount >= 0 && data.lostCount <= 1000000 &&
+             data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 100000 &&
+             data.lastBonusEpochDay is int && data.lastBonusEpochDay >= 0 &&
+             (!('bonusStreak' in data) || (data.bonusStreak is int && data.bonusStreak >= 0 && data.bonusStreak <= 3650)) &&
+             isPastOrNow(data.createdAt) &&
+             isPastOrNow(data.updatedAt);
+    }
+
+    function isValidPredictionSlip(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.matchSummary is string && data.matchSummary.size() >= 1 && data.matchSummary.size() <= 120 &&
+             data.selectionCount is int && data.selectionCount >= 1 && data.selectionCount <= 8 &&
+             data.legs is list && data.legs.size() >= 1 && data.legs.size() <= 8 &&
+             data.legs.size() == data.selectionCount && data.legs[0] is map &&
+             isNumber(data.stake) && data.stake >= 1 && data.stake <= 1000000 &&
+             isNumber(data.combinedOdds) && data.combinedOdds >= 1.01 && data.combinedOdds <= 5000 &&
+             isNumber(data.combinedFairProb) && data.combinedFairProb > 0 && data.combinedFairProb <= 1 &&
+             isNumber(data.vigPercent) && data.vigPercent >= 0 && data.vigPercent <= 20 &&
+             isNumber(data.potentialPayout) && data.potentialPayout >= 1 && data.potentialPayout <= 100000000 &&
+             isNumber(data.expectedVigProfit) && data.expectedVigProfit >= 0 && data.expectedVigProfit <= 100000000 &&
+             data.status in ['ACTIVE', 'WON', 'LOST'] &&
+             isNumber(data.actualPayout) && data.actualPayout >= 0 && data.actualPayout <= 100000000 &&
+             (!('outcomeNote' in data) || data.outcomeNote == null || (data.outcomeNote is string && data.outcomeNote.size() <= 180)) &&
+             isPastOrNow(data.createdAt) &&
+             isPastOrNow(data.updatedAt) &&
+             (!('settledAt' in data) || data.settledAt == null || isPastOrNow(data.settledAt));
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 30 &&
+             isNumber(data.netProfit) && data.netProfit >= -1000000000 && data.netProfit <= 1000000000 &&
+             isNumber(data.winRate) && data.winRate >= 0 && data.winRate <= 100 &&
+             data.totalSlips is int && data.totalSlips >= 0 && data.totalSlips <= 1000000 &&
+             data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 100000 &&
+             isPastOrNow(data.updatedAt);
+    }
+
+    // --- /users/{userId} (Owner-only private profile & virtual bankroll) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'virtualBalance', 'houseMarginPercent',
+                         'totalVolume', 'totalPayouts', 'houseProfit',
+                         'wonCount', 'lostCount', 'currentStreak', 'lastBonusEpochDay',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'virtualBalance', 'houseMarginPercent',
+                         'totalVolume', 'totalPayouts', 'houseProfit',
+                         'wonCount', 'lostCount', 'currentStreak', 'lastBonusEpochDay',
+                         'bonusStreak', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'virtualBalance', 'houseMarginPercent',
+                         'totalVolume', 'totalPayouts', 'houseProfit',
+                         'wonCount', 'lostCount', 'currentStreak', 'lastBonusEpochDay',
+                         'bonusStreak', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- /users/{userId}/slips/{slipId} (Owner-only virtual prediction slips) ---
+      match /slips/{slipId} {
+        allow get: if isOwner(userId) && isValidId(slipId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(slipId) &&
+                         incoming().userId == userId &&
+                         incoming().status == 'ACTIVE' &&
+                         incoming().actualPayout == 0 &&
+                         incoming().keys().hasAll([
+                           'userId', 'matchSummary', 'selectionCount', 'legs', 'stake',
+                           'combinedOdds', 'combinedFairProb', 'vigPercent',
+                           'potentialPayout', 'expectedVigProfit', 'status',
+                           'actualPayout', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'matchSummary', 'selectionCount', 'legs', 'stake',
+                           'combinedOdds', 'combinedFairProb', 'vigPercent',
+                           'potentialPayout', 'expectedVigProfit', 'status',
+                           'actualPayout', 'outcomeNote', 'createdAt', 'updatedAt', 'settledAt'
+                         ]) &&
+                         isValidPredictionSlip(incoming());
+
+        // Action-based update with terminal state locking (only ACTIVE -> WON / LOST)
+        allow update: if isOwner(userId) &&
+                         isValidId(slipId) &&
+                         isValidPredictionSlip(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().status == 'ACTIVE' &&
+                         incoming().status in ['WON', 'LOST'] &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'actualPayout', 'outcomeNote', 'settledAt', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(slipId);
+      }
+    }
+
+    // --- /leaderboard/{entryId} (Zero-PII public rankings; owner-only writes) ---
+    match /leaderboard/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId);
+      allow list: if isSignedIn() && request.query.limit <= 50;
+
+      allow create: if isOwner(entryId) &&
+                       isValidId(entryId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'handle', 'netProfit', 'winRate',
+                         'totalSlips', 'currentStreak', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'handle', 'netProfit', 'winRate',
+                         'totalSlips', 'currentStreak', 'updatedAt'
+                       ]) &&
+                       isValidLeaderboardEntry(incoming());
+
+      allow update: if isOwner(entryId) &&
+                       isValidId(entryId) &&
+                       isValidLeaderboardEntry(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'handle', 'netProfit', 'winRate', 'totalSlips',
+                         'currentStreak', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(entryId) && isValidId(entryId);
+    }
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private virtual bankroll and simulated house-margin ledger for a signed-in user. No PII such as email is stored here.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document path."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User-facing predictor handle (1-40 chars)."
+        },
+        "virtualBalance": {
+          "type": "number",
+          "description": "Current virtual Practice Tokens (PT) balance."
+        },
+        "houseMarginPercent": {
+          "type": "number",
+          "description": "Simulated house vig/overround percentage (0-20%)."
+        },
+        "totalVolume": {
+          "type": "number",
+          "description": "Cumulative virtual tokens staked across resolved slips."
+        },
+        "totalPayouts": {
+          "type": "number",
+          "description": "Cumulative virtual tokens paid out to the player."
+        },
+        "houseProfit": {
+          "type": "number",
+          "description": "Cumulative realized simulated house profit (totalVolume - totalPayouts)."
+        },
+        "wonCount": {
+          "type": "integer",
+          "description": "Count of won prediction slips."
+        },
+        "lostCount": {
+          "type": "integer",
+          "description": "Count of lost prediction slips."
+        },
+        "currentStreak": {
+          "type": "integer",
+          "description": "Current consecutive winning slips streak."
+        },
+        "lastBonusEpochDay": {
+          "type": "integer",
+          "description": "UTC epoch day of the most recent daily virtual token bonus claim."
+        },
+        "bonusStreak": {
+          "type": "integer",
+          "description": "Optional consecutive daily virtual bonus claim streak count."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "virtualBalance",
+        "houseMarginPercent",
+        "totalVolume",
+        "totalPayouts",
+        "houseProfit",
+        "wonCount",
+        "lostCount",
+        "currentStreak",
+        "lastBonusEpochDay",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PredictionSlip": {
+      "title": "PredictionSlip",
+      "description": "Single or multi-leg virtual token prediction slip owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "matchSummary": {
+          "type": "string",
+          "description": "Short summary label of the selected event(s)."
+        },
+        "selectionCount": {
+          "type": "integer",
+          "description": "Number of legs on the slip (1-8)."
+        },
+        "legs": {
+          "type": "array",
+          "description": "Bounded list of leg maps containing matchId, matchTitle, sport, pickLabel, offeredOdds, fairProbability."
+        },
+        "stake": {
+          "type": "number",
+          "description": "Virtual tokens staked (no real money)."
+        },
+        "combinedOdds": {
+          "type": "number",
+          "description": "Combined decimal odds multiplier offered with simulated vig."
+        },
+        "combinedFairProb": {
+          "type": "number",
+          "description": "Unbiased combined true win probability before vig (0..1)."
+        },
+        "vigPercent": {
+          "type": "number",
+          "description": "House margin percentage active when slip was placed."
+        },
+        "potentialPayout": {
+          "type": "number",
+          "description": "Virtual token return if all legs win."
+        },
+        "expectedVigProfit": {
+          "type": "number",
+          "description": "Expected theoretical simulated house surplus on this slip."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "WON", "LOST"],
+          "description": "Slip lifecycle status."
+        },
+        "actualPayout": {
+          "type": "number",
+          "description": "Virtual tokens actually paid out upon resolution."
+        },
+        "outcomeNote": {
+          "type": "string",
+          "description": "Optional summary of simulated match outcome."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "settledAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when slip settled."
+        }
+      },
+      "required": [
+        "userId",
+        "matchSummary",
+        "selectionCount",
+        "legs",
+        "stake",
+        "combinedOdds",
+        "combinedFairProb",
+        "vigPercent",
+        "potentialPayout",
+        "expectedVigProfit",
+        "status",
+        "actualPayout",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public virtual-token leaderboard ranking without PII.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID matching document ID."
+        },
+        "handle": {
+          "type": "string",
+          "description": "Public predictor display handle (1-30 chars)."
+        },
+        "netProfit": {
+          "type": "number",
+          "description": "Player net virtual token profit (totalPayouts - totalVolume)."
+        },
+        "winRate": {
+          "type": "number",
+          "description": "Player win percentage (0-100)."
+        },
+        "totalSlips": {
+          "type": "integer",
+          "description": "Total resolved virtual prediction slips."
+        },
+        "currentStreak": {
+          "type": "integer",
+          "description": "Current winning streak."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "handle",
+        "netProfit",
+        "winRate",
+        "totalSlips",
+        "currentStreak",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only virtual bankroll profile and simulated house ledger."
+    },
+    "/users/{userId}/slips/{slipId}": {
+      "schema": { "$ref": "#/entities/PredictionSlip" },
+      "description": "Owner-only virtual prediction slips subcollection."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Signed-in readable virtual leaderboard entries with owner-only writes and zero PII."
+    }
+  }
+}

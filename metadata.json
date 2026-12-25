@@ -1,0 +1,8 @@
+{
+  "name": "Remix OddsLab",
+  "description": "Free-to-play sports prediction simulator with virtual tokens, odds analytics, and house-margin economics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
